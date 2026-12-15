@@ -107,6 +107,10 @@ WebOSWindow {
                         Item {
                             anchors.fill:parent
                             clip:true
+                            // Clip inside a layer: a clip on this rotated item without one makes
+                            // Qt 5.9's batch renderer segfault on the CX.
+                            layer.enabled:true
+                            layer.smooth:true
                             Rectangle { anchors.fill:parent; color:"black" }
                             Image {
                                 anchors.centerIn:parent
