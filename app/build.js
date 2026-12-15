@@ -27,9 +27,11 @@ async function build() {
   if (!list.length) throw Error('Sync Trakt before building a deck')
   const p = plan(list, opt, new Date()),
     keep = new Set()
-  async function asset(key, kind) {
+  async function asset(key, kind, size) {
     if (!/^[sm]\d+$/.test(key)) throw Error('Bad media id')
-    const file = cache + '/' + key + '-' + kind + '.webp'
+    size = size || (kind === 'poster' ? 'thumb' : 'medium')
+    const file =
+      cache + '/' + key + '-' + kind + (size === 'full' ? '-full' : '') + '.webp'
     if (!fs.existsSync(file)) {
       try {
         await download(
@@ -38,7 +40,7 @@ async function build() {
             '/' +
             key.slice(1) +
             '/' +
-            (kind === 'poster' ? 'thumb' : 'medium') +
+            size +
             '/' +
             kind +
             '.webp',
@@ -69,7 +71,12 @@ async function build() {
         if (bg)
           items.push({ bg, logo: await asset(v.key, 'logo'), title: v.title })
       } else {
-        const poster = await asset(v.key, 'poster')
+        // Strip panels are drawn ~860 x 1290 px, so they need full-size posters.
+        const poster = await asset(
+          v.key,
+          'poster',
+          card.type === 'strips' ? 'full' : 'thumb'
+        )
         if (poster) items.push({ poster, title: v.title })
       }
     }

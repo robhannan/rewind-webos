@@ -94,26 +94,37 @@ WebOSWindow {
                     delegate: Item {
                         id: panel
                         property real span: stage.width / card.info.items.length
-                        width:span*0.9903-7+((index===0 || index===card.info.items.length-1)?120:0)
+                        property real gap: span*0.0097+7
+                        property bool first: index===0
+                        property bool last: index===card.info.items.length-1
+                        // Panels tile edge to edge; each brings its own black bars so the
+                        // separators are solid from the first frame of the entrance.
+                        width:span+(first?120:0)+(last?120:0)
                         height:1400
-                        x:span*index-(index===0?120:0)
+                        x:span*index-(first?120:0)
                         y:-1670
                         rotation:8
-                        clip:true
-                        layer.enabled:true
-                        layer.smooth:true
-                        Rectangle { anchors.fill:parent; color:"black" }
-                        Image {
-                            anchors.centerIn:parent
-                            width:panel.width+215
-                            height:Math.max(1230,width*1.5)
-                            rotation:-8
-                            source:card.info.items[index].poster
-                            fillMode:Image.PreserveAspectCrop
-                            asynchronous:true
-                            cache:false
-                            NumberAnimation on scale { from:1.01;to:1.1;duration:card.duration }
+                        Item {
+                            anchors.fill:parent
+                            clip:true
+                            Rectangle { anchors.fill:parent; color:"black" }
+                            Image {
+                                anchors.centerIn:parent
+                                width:panel.width+215
+                                height:Math.max(1230,width*1.5)
+                                rotation:-8
+                                source:card.info.items[index].poster
+                                fillMode:Image.PreserveAspectCrop
+                                asynchronous:true
+                                cache:false
+                                smooth:true
+                                NumberAnimation on scale { from:1.01;to:1.1;duration:card.duration }
+                            }
                         }
+                        // Rectangle antialiasing smooths the rotated edges (no MSAA on Qt 5.9)
+                        // and hides the aliased clip edge underneath.
+                        Rectangle { visible:!panel.first; x:-panel.gap/2; width:panel.gap; y:-4; height:panel.height+8; color:"black"; antialiasing:true }
+                        Rectangle { visible:!panel.last; x:panel.width-panel.gap/2; width:panel.gap; y:-4; height:panel.height+8; color:"black"; antialiasing:true }
                         SequentialAnimation on y {
                             PauseAnimation { duration: 100+index*145 }
                             NumberAnimation { from:-1670;to:-160;duration:1300;easing.type:Easing.InOutCubic }
