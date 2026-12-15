@@ -102,7 +102,6 @@ WebOSWindow {
                         clip:true
                         layer.enabled:true
                         layer.smooth:true
-                        layer.samples: 4
                         Rectangle { anchors.fill:parent; color:"black" }
                         Image {
                             anchors.centerIn:parent
