@@ -238,7 +238,7 @@ WebOSWindow {
         Column {
             id:stamp;opacity:0;width:850;spacing:16
             Image {id:mark;width:490;height:115;fillMode:Image.PreserveAspectFit;visible:status===Image.Ready;anchors.horizontalCenter:parent.horizontalCenter}
-            Text {id:clock;anchors.horizontalCenter:parent.horizontalCenter;color:"#ded4c7";font.family:display.name;font.pixelSize:text.length>6?38:77}
+            Text {id:clock;anchors.horizontalCenter:parent.horizontalCenter;horizontalAlignment:Text.AlignHCenter;lineHeight:1.15;color:"#ded4c7";font.family:display.name;font.pixelSize:text.length>6?38:77}
         }
         SequentialAnimation {id:fade;NumberAnimation {target:stamp;property:"opacity";from:0;to:.25;duration:3000}
             PauseAnimation {duration:4000}

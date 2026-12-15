@@ -15,6 +15,7 @@ function day(s) {
     ? ''
     : d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
 }
+const words = ',,,three,four,five,six,seven,eight,nine,ten'.split(',')
 function dateLabel(s) {
   return (
     Number(s.slice(8)) + ' ' + months[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4)
@@ -270,9 +271,25 @@ function plan(rows, settings, now, random) {
     stats: [
       films.length + ' films in your history',
       shows.length + ' series in your history',
-      films.filter((v) => v.dates.length > 1).length +
-        ' films you came back to',
-    ],
+    ].concat(
+      // Night stamps: a specific rewatch reads as a memory; a bare count of them doesn't.
+      shuffle(
+        films.filter((v) => v.days.length >= 3 && v.title.length <= 32),
+        random
+      )
+        .slice(0, 4)
+        .map((v) => {
+          const from = v.days[0].slice(0, 4),
+            to = v.last.slice(0, 4)
+          return (
+            v.title +
+            '\nwatched ' +
+            (words[v.days.length] || v.days.length) +
+            ' times ' +
+            (from === to ? 'in ' + from : 'from ' + from + ' to ' + to)
+          )
+        })
+    ),
   }
 }
 module.exports = { plan, day, dateLabel }
