@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rewind</title>
+    <style>
+      @font-face {
+        font-family: Book;
+        src: url(Serif.ttf);
+      }
+      @font-face {
+        font-family: Caps;
+        src: url(Cinzel.ttf);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 0 0, #3b3024, transparent 68%), #0e1014;
+        color: #f9efde;
+        font: 28px sans-serif;
+        display: flex;
+        padding: 7vh 7vw;
+        align-items: center;
+        height: 100vh;
+      }
+      header {
+        width: 43%;
+        padding-right: 5vw;
+      }
+      h1 {
+        font: 5.6vw Book;
+        margin: 2vh 0;
+      }
+      p {
+        line-height: 1.45;
+        color: #d1c8bb;
+        font-size: 1.55vw;
+      }
+      small {
+        font: 1.15vw Caps;
+        letter-spacing: 0.2em;
+        color: #eaca94;
+      }
+      main {
+        width: 57%;
+      }
+      button,
+      input {
+        display: block;
+        outline: 0;
+        width: 100%;
+        border: 0;
+        border-bottom: 1px solid #47433e;
+        text-align: left;
+        padding: 1.7vh 1.6vw;
+        color: inherit;
+        font: 1.58vw sans-serif;
+        background: #191b1e;
+      }
+      button:focus,
+      button:hover,
+      input:focus {
+        background: #f7ddb2;
+        color: #181512;
+      }
+      button span {
+        float: right;
+        opacity: 0.85;
+      }
+      #message {
+        min-height: 10vh;
+        font: 1.6vw/1.4 sans-serif;
+        color: #ffda94;
+      }
+      #pair[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <small>YOUR WATCH HISTORY</small>
+      <h1>Rewind</h1>
+      <p id="state">Connecting to Homebrew Channel…</p>
+      <div id="message"></div>
+    </header>
+    <main>
+      <button id="enable">Enable Rewind</button>
+      <button id="preview">Preview screensaver</button>
+      <button id="sync">Refresh memories</button>
+      <button id="every">Group memories</button>
+      <button id="midnight">Midnight mode</button>
+      <button id="updates">Automatic updates</button>
+      <button id="signin">Connect a Trakt account</button>
+      <div hidden id="pair">
+        <input
+          id="client"
+          placeholder="Trakt public client ID"
+          autocomplete="off"
+        /><button id="submit">Get device code</button>
+      </div>
+      <button id="clear">Clear artwork cache</button>
+      <button id="rollback">Restore previous renderer</button>
+    </main>
+    <script src="ui.js"></script>
+  </body>
+</html>

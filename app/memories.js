@@ -1,0 +1,278 @@
+'use strict'
+function group(map, key, item) {
+  if (key) (map[key] || (map[key] = [])).push(item)
+}
+function pad(n) {
+  return ('0' + n).slice(-2)
+}
+const months =
+  'January February March April May June July August September October November December'.split(
+    ' '
+  )
+function day(s) {
+  const d = new Date(s)
+  return !s || isNaN(d.getTime()) || d.getFullYear() < 2012
+    ? ''
+    : d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+}
+function dateLabel(s) {
+  return (
+    Number(s.slice(8)) + ' ' + months[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4)
+  )
+}
+function shuffle(list, random) {
+  list = list.slice()
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    const x = list[i]
+    list[i] = list[j]
+    list[j] = x
+  }
+  return list
+}
+function plan(rows, settings, now, random) {
+  random = random || Math.random
+  const today = day(now),
+    counts = {},
+    byYear = {},
+    byMonth = {},
+    byDay = {},
+    decades = {},
+    people = new Map(),
+    seasonal = [],
+    duos = new Map()
+  const films = rows.filter((v) => v.key[0] === 'm'),
+    shows = rows.filter((v) => v.key[0] === 's')
+  films.forEach((v) =>
+    v.dates.forEach((s) => {
+      const d = day(s)
+      if (d) counts[d] = (counts[d] || 0) + 1
+    })
+  )
+  function credit(key, v, map) {
+    if (!map.has(key)) map.set(key, new Set())
+    map.get(key).add(v)
+  }
+  rows.forEach((v) => {
+    v.days = v.dates
+      .map(day)
+      .filter((d) => d && d <= today && !(counts[d] > 6))
+      .sort()
+    v.last = v.days[v.days.length - 1] || ''
+    if (v.key[0] !== 'm') return
+    group(decades, Math.floor(v.year / 10) * 10, v)
+    const seen = new Set(),
+      years = new Set()
+    v.days.forEach((d) => {
+      group(byDay, d, v)
+      if (!seen.has(d.slice(0, 7))) group(byMonth, d.slice(0, 7), v)
+      if (!years.has(d.slice(0, 4))) group(byYear, d.slice(0, 4), v)
+      seen.add(d.slice(0, 7))
+      years.add(d.slice(0, 4))
+    })
+    if (
+      Array.from(seen).filter((m) => m.slice(5) === today.slice(5, 7)).length >
+      1
+    )
+      seasonal.push(v)
+    const actors = v.actors || []
+    actors.forEach((a, i) => {
+      credit('Cast · ' + a, v, people)
+      actors
+        .slice(i + 1)
+        .forEach((b) => credit([a, b].sort().join(' & '), v, duos))
+    })
+    ;(v.directors || []).forEach((d) => credit('Directed by ' + d, v, people))
+  })
+  const groups = []
+  const collections = {}
+  films.forEach((v) => {
+    if (v.series) group(collections, v.series, v)
+  })
+  const collection = shuffle(
+    Object.keys(collections).filter((k) => collections[k].length >= 3),
+    random
+  )[0]
+  if (collection)
+    strips(collections[collection], collection, 'From your collection')
+  function strips(list, title, caption) {
+    if (list.length >= 3)
+      groups.push({
+        type: 'strips',
+        title,
+        caption,
+        items: shuffle(list, random).slice(0, 3),
+      })
+  }
+  strips(
+    films.filter((v) => v.favorite || v.rating === 10),
+    'Your film favourites',
+    'Three films you loved'
+  )
+  strips(
+    shows.filter((v) => v.favorite || v.rating === 10),
+    'Your TV favourites',
+    'Three shows you loved'
+  )
+  strips(
+    films.filter((v) => v.dates.length > 1),
+    'On repeat',
+    'Films you came back to'
+  )
+  strips(seasonal, months[now.getMonth()] + ' rewatches', 'Seasonal traditions')
+  const decade = shuffle(
+    Object.keys(decades).filter((k) => +k > 1900 && decades[k].length >= 3),
+    random
+  )[0]
+  if (decade)
+    strips(decades[decade], 'The ' + decade + 's', 'Through the decades')
+  ;[people, duos].forEach((map, i) =>
+    shuffle(
+      Array.from(map.keys()).filter((k) => map.get(k).size >= 3),
+      random
+    )
+      .slice(0, 2)
+      .forEach((k) =>
+        strips(
+          Array.from(map.get(k)),
+          k,
+          i ? 'On screen together' : 'Three films in your collection'
+        )
+      )
+  )
+  const dates = Object.keys(byDay).sort(),
+    runs = []
+  dates.forEach((d, i) => {
+    if (!i || Date.parse(d) - Date.parse(dates[i - 1]) !== 86400000)
+      runs.push([])
+    runs[runs.length - 1].push(d)
+  })
+  for (const run of shuffle(
+    runs.filter((r) => r.length >= 3),
+    random
+  )) {
+    const part = run.slice(0, 5)
+    const shared = byDay[part[0]]
+      .map((v) => v.series)
+      .find((s) => s && part.every((d) => byDay[d].some((v) => v.series === s)))
+    const items = part.map((d) =>
+      shared ? byDay[d].find((v) => v.series === shared) : byDay[d][0]
+    )
+    if (new Set(items.map((v) => v.key)).size !== part.length) continue
+    groups.push({
+      type: 'strips',
+      items,
+      title: part.length + ' days of ' + (shared || 'film'),
+      caption: dateLabel(part[0]) + ' – ' + dateLabel(part[part.length - 1]),
+    })
+    break
+  }
+  function wall(map, year) {
+    const keys = shuffle(
+      Object.keys(map).filter(
+        (k) =>
+          map[k].length >= (year ? 14 : 6) && k < today.slice(0, year ? 4 : 7)
+      ),
+      random
+    )
+    const key =
+      keys.find((k) => !year && k.slice(5) === today.slice(5, 7)) || keys[0]
+    if (!key) return
+    const items = map[key].sort((a, b) =>
+      a.days
+        .find((d) => d.indexOf(key) === 0)
+        .localeCompare(b.days.find((d) => d.indexOf(key) === 0))
+    )
+    groups.push({
+      type: 'wall',
+      annual: year,
+      cols: year ? Math.min(7, Math.floor(Math.sqrt(items.length * 1.6))) : 3,
+      title: year ? key : months[+key.slice(5) - 1] + ' ' + key.slice(0, 4),
+      caption: items.length + ' films watched',
+      items,
+      duration: year ? 25000 : 18000,
+    })
+  }
+  wall(byMonth, false)
+  wall(byYear, true)
+  const milestone = shuffle(
+    shows.filter((v) => v.complete),
+    random
+  )[0]
+  if (milestone)
+    groups.push({
+      type: 'single',
+      title: milestone.title,
+      caption: 'From pilot to finale',
+      note: 'All ' + milestone.aired + ' episodes',
+      items: [milestone],
+    })
+  const decks = [films, shows].map((list) => {
+    const bag = shuffle(list, random),
+      newest = bag
+        .filter((v) => v.last)
+        .sort((a, b) => b.last.localeCompare(a.last))
+    const anniversary = bag.filter((v) =>
+      v.days.some(
+        (d) =>
+          d.slice(5) === today.slice(5) && d.slice(0, 4) !== today.slice(0, 4)
+      )
+    )
+    const choices = [
+      anniversary,
+      newest.slice(0, 4),
+      bag.filter((v) => v.favorite || v.rating === 10),
+      bag.filter((v) => v.last && +v.last.slice(0, 4) < now.getFullYear() - 2),
+      bag,
+    ]
+    const unique = new Set()
+    for (let j = 0; j < 5; j++)
+      for (const c of choices) if (c.length) unique.add(c.shift())
+    return Array.from(unique)
+      .concat(bag)
+      .filter((v, i, all) => all.indexOf(v) === i)
+  })
+  let extras = shuffle(groups, random),
+    deck = [],
+    side = random() < 0.5 ? 0 : 1
+  const used = new Set()
+  while (deck.length < 48 && (decks[0].length || decks[1].length)) {
+    if ((deck.length + 1) % settings.every === 0 && extras.length) {
+      deck.push(extras.shift())
+      continue
+    }
+    const v = decks[side].shift() || decks[1 - side].shift()
+    side = 1 - side
+    if (used.has(v.key)) continue
+    used.add(v.key)
+    const ann = v.days.find((d) => d.slice(5) === today.slice(5) && d < today)
+    const caption = v.ep
+      ? 'Season ' + pad(v.ep.s) + '    /    Episode ' + pad(v.ep.n)
+      : String(v.year || '')
+    const note = ann
+      ? 'On this day in ' + ann.slice(0, 4)
+      : v.last
+        ? 'Watched ' + dateLabel(v.last)
+        : v.favorite || v.rating === 10
+          ? 'One of your favourites'
+          : ''
+    deck.push({
+      type: 'single',
+      title: v.title,
+      subtitle: v.ep && v.ep.title,
+      caption,
+      note,
+      items: [v],
+    })
+  }
+  return {
+    deck: deck.length ? deck : extras,
+    stats: [
+      films.length + ' films in your history',
+      shows.length + ' series in your history',
+      films.filter((v) => v.dates.length > 1).length +
+        ' films you came back to',
+    ],
+  }
+}
+module.exports = { plan, day, dateLabel }

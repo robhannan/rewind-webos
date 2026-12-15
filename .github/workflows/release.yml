@@ -1,0 +1,49 @@
+name: Test and package Rewind
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/run.js
+      - run: npm install -g @webos-tools/cli@3.2.6 --ignore-scripts
+      - run: scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rewind-ipk
+          path: dist/rewind.ipk
+  release:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: rewind-ipk
+          path: dist
+      - name: Check tag and sign manifest
+        env:
+          REWIND_SIGNING_KEY: ${{ secrets.REWIND_SIGNING_KEY }}
+        run: |
+          test "v$(node -p 'require("./app/appinfo.json").version')" = "$GITHUB_REF_NAME"
+          node scripts/release.mjs
+      - name: Publish package and Homebrew feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/{rewind.ipk,apps.json,manifest.json,largeIcon.png} --verify-tag --generate-notes
