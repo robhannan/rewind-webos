@@ -141,7 +141,7 @@ function plan(rows, settings, now, random) {
   )
   strips(
     boxed.filter((v) => v.favorite || v.rating === 10),
-    'Your favourite games',
+    'Your gaming favourites',
     'Three games you loved'
   )
   strips(
