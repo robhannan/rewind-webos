@@ -178,7 +178,7 @@ const gs = gp.deck.filter((c) => c.type === 'single')
 assert(gs.length > 20 && gs.every((c) => c.items[0].key[0] === 'g'))
 assert(gs.every((c) => /^PS5  ·  1\d hours$/.test(c.caption)))
 assert(gs.some((c) => /^Played /.test(c.note)))
-assert(gp.deck.some((c) => c.title === 'Your game favourites'))
+assert(gp.deck.some((c) => c.title === 'Your favourite games'))
 assert(
   gp.deck.some((c) => c.type === 'wall' && /games played$/.test(c.caption))
 )
