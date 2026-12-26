@@ -234,7 +234,7 @@ WebOSWindow {
                 mark.source.toString()!==""?(item.note||""):Qt.formatTime(new Date(),"HH:mm")
             fade.restart()
         }
-        Timer {interval:30000;running:night.visible;repeat:true;onTriggered:night.flash()}
+        Timer {interval:15000;running:night.visible;repeat:true;onTriggered:night.flash()}
         Column {
             id:stamp;opacity:0;width:850;spacing:16
             Image {id:mark;width:490;height:115;fillMode:Image.PreserveAspectFit;visible:status===Image.Ready;anchors.horizontalCenter:parent.horizontalCenter}
