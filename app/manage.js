@@ -65,6 +65,20 @@ function activate() {
   if (last && last !== dir) link(root + '/previous', last)
   link(root + '/current', dir)
 }
+// A package update replaces the app files but leaves the running worker and
+// the mounted renderer on the old version, so apply it whenever they differ.
+async function current() {
+  const opt = settings()
+  if (!opt.enabled || opt.pinned || !fs.existsSync(root + '/deck.json')) return
+  const dir = root + '/v' + require('./appinfo.json').version
+  let live
+  try {
+    live = fs.readlinkSync(root + '/current')
+  } catch (e) {}
+  if (live === dir) return
+  activate()
+  await mount('on')
+}
 async function refresh() {
   const lock = root + '/busy.json'
   if (Date.now() - read(lock, 0) < 1200000) return
@@ -142,6 +156,8 @@ async function work() {
 }
 async function main(action, arg) {
   setup()
+  if (action !== 'disable' && action !== 'rollback')
+    await current().catch((e) => console.error(e.message))
   const opt = settings()
   switch (action) {
     case 'worker':
