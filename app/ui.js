@@ -13,14 +13,23 @@ function status(r) {
   el('enable').textContent = enabled
     ? 'Disable and restore LG screensaver'
     : 'Enable Rewind'
+  el('trakt').innerHTML =
+    'Films and series from Trakt <span>' + (o.trakt ? 'On' : 'Off') + '</span>'
+  el('playd').innerHTML =
+    'Games from Playd <span>' + (o.playd ? 'On' : 'Off') + '</span>'
   el('updates').innerHTML =
     'Automatic updates <span>' + (o.updates ? 'On' : 'Off') + '</span>'
   el('every').innerHTML =
     'Group memories <span>Every ' + Number(o.every) + ' slides</span>'
   el('midnight').innerHTML =
     'Midnight mode <span>After ' + Number(o.midnight) + ' minutes</span>'
+  var from = []
+  if (o.trakt)
+    from.push(r.source === 'Not connected' ? 'Trakt not connected' : r.source)
+  if (o.playd)
+    from.push(r.playd === 'Not connected' ? 'Playd not connected' : r.playd)
   el('state').textContent =
-    r.source +
+    from.join(' + ') +
     '  ·  ' +
     r.cards +
     ' slides ready' +
@@ -28,8 +37,10 @@ function status(r) {
   if (r.code) say('Visit trakt.tv/activate and enter ' + r.code)
   else if (r.error) say(r.error)
   else if (r.busy) say('Refreshing your library in the background.')
+  else if (o.playd && r.playd === 'Not connected')
+    say('Connect Playd from a computer with scripts/connect-playd.sh.')
   else if (!r.cards)
-    say('Connect Trakt or refresh your memories before enabling.')
+    say('Connect Trakt or Playd and refresh your memories before enabling.')
   else
     say(
       enabled

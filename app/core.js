@@ -25,7 +25,14 @@ function setup() {
 }
 function settings() {
   return Object.assign(
-    { enabled: false, updates: false, midnight: 30, every: 5 },
+    {
+      enabled: false,
+      updates: false,
+      midnight: 30,
+      every: 5,
+      trakt: true,
+      playd: false,
+    },
     read(root + '/settings.json', {})
   )
 }

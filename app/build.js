@@ -1,7 +1,19 @@
 'use strict'
 const fs = require('fs'),
+  crypto = require('crypto'),
   { root, cache, read, save, download, settings, setup } = require('./core')
 const { plan } = require('./memories')
+const { artUrl } = require('./playd')
+function sniff(buf) {
+  if (
+    buf.toString('ascii', 0, 4) === 'RIFF' &&
+    buf.toString('ascii', 8) === 'WEBP'
+  )
+    return '.webp'
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg'
+  if (buf.toString('hex', 0, 8) === '89504e470d0a1a0a') return '.png'
+  return ''
+}
 const limit = 150 * 1024 * 1024
 function trim(keep) {
   const files = fs.readdirSync(cache).map((n) => {
@@ -23,8 +35,10 @@ function trim(keep) {
 async function build() {
   setup()
   const opt = settings(),
-    list = read(root + '/history.json', [])
-  if (!list.length) throw Error('Sync Trakt before building a deck')
+    list = (opt.trakt ? read(root + '/history.json', []) : []).concat(
+      opt.playd ? read(root + '/games.json', []) : []
+    )
+  if (!list.length) throw Error('Sync Trakt or Playd before building a deck')
   const p = plan(list, opt, new Date()),
     keep = new Set()
   async function asset(key, kind, size) {
@@ -40,14 +54,20 @@ async function build() {
         '/' +
         kind +
         '.webp',
-      cache +
-        '/' +
-        key +
-        '-' +
-        kind +
-        (size === 'full' ? '-full' : '') +
-        '.webp'
+      cache + '/' + key + '-' + kind + (size === 'full' ? '-full' : '')
     )
+  }
+  // Game art comes from the hosts Playd allows, as WebP, JPEG or PNG; the URL's hash
+  // is in the name so a new pick in Playd is fetched again.
+  async function art(v, kind) {
+    const url = artUrl(v.art && v.art[kind])
+    if (!/^g[0-9a-f]{12}$/.test(v.key) || !url) return ''
+    const hash = crypto
+      .createHash('sha1')
+      .update(url)
+      .digest('hex')
+      .slice(0, 10)
+    return fetch(url, cache + '/' + v.key + '-' + kind + '-' + hash, true)
   }
   // Episode stills come from Trakt as scheme-less image URLs; only accept Trakt hosts.
   async function still(v) {
@@ -68,22 +88,27 @@ async function build() {
         (+v.ep.s || 0) +
         'e' +
         (+v.ep.n || 0) +
-        '-still.webp'
+        '-still'
     )
   }
-  async function fetch(url, file) {
-    if (!fs.existsSync(file)) {
+  // Trakt art is WebP only; any (game art) also takes JPEG and PNG.
+  async function fetch(url, stem, any) {
+    const exts = any ? ['.webp', '.jpg', '.png'] : ['.webp']
+    let file = exts.map((e) => stem + e).find((f) => fs.existsSync(f))
+    if (!file) {
       try {
-        await download(url, file + '.part')
-        const fd = fs.openSync(file + '.part', 'r'),
+        await download(url, stem + '.part')
+        const fd = fs.openSync(stem + '.part', 'r'),
           buf = Buffer.alloc(12)
         fs.readSync(fd, buf, 0, 12, 0)
         fs.closeSync(fd)
-        if (buf.toString('ascii', 8) !== 'WEBP') throw Error('No artwork')
-        fs.renameSync(file + '.part', file)
+        const ext = sniff(buf)
+        if (exts.indexOf(ext) < 0) throw Error('No artwork')
+        file = stem + ext
+        fs.renameSync(stem + '.part', file)
       } catch (e) {
         try {
-          fs.unlinkSync(file + '.part')
+          fs.unlinkSync(stem + '.part')
         } catch (_) {}
         return ''
       }
@@ -95,7 +120,15 @@ async function build() {
   for (const card of p.deck) {
     const items = []
     for (const v of card.items) {
-      if (card.type === 'single') {
+      if (v.key[0] === 'g') {
+        if (card.type === 'single') {
+          const bg = (await art(v, 'backdrop')) || (await art(v, 'poster'))
+          if (bg) items.push({ bg, logo: await art(v, 'logo'), title: v.title })
+        } else {
+          const poster = await art(v, 'poster')
+          if (poster) items.push({ poster, title: v.title })
+        }
+      } else if (card.type === 'single') {
         // A card about a specific episode shows that episode, not the whole series.
         const bg = (await still(v)) || (await asset(v.key, 'fanart'))
         if (bg)
@@ -132,6 +165,7 @@ async function build() {
   )
 }
 module.exports = build
+build.sniff = sniff
 if (require.main === module)
   build().catch((e) => {
     console.error(e.message)
