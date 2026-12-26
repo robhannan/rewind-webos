@@ -72,13 +72,27 @@ async function refresh() {
   try {
     await run(process.execPath, [__dirname + '/refresh.js'])
     await run(process.execPath, [__dirname + '/build.js'])
-    save(root + '/error.json', '')
+    // One source can fail while the other keeps the deck fresh: still say so.
+    save(root + '/error.json', failures())
   } catch (e) {
-    save(root + '/error.json', 'Sync failed. Check Trakt sign-in and network.')
+    save(
+      root + '/error.json',
+      'Sync failed. ' + (failures() || 'Check sign-in and network.')
+    )
     throw e
   } finally {
     fs.unlinkSync(lock)
   }
+}
+// What went wrong per source, for the settings screen.
+function failures() {
+  const opt = settings(),
+    state = read(root + '/sources.json', {})
+  const names = { trakt: 'Trakt', playd: 'Playd' }
+  const out = Object.keys(names)
+    .filter((k) => opt[k] && state[k] && state[k].error)
+    .map((k) => names[k] + ': ' + state[k].error.replace(/\.?$/, '.'))
+  return out.join(' ')
 }
 async function work() {
   if (workerRunning()) return
@@ -179,6 +193,22 @@ async function main(action, arg) {
         fs.chmodSync(root + '/deck.json', 0o644)
       }
       break
+    case 'trakt':
+    case 'playd':
+      opt[action] = !opt[action]
+      if (!opt.trakt && !opt.playd) throw Error('Keep Trakt or Playd on')
+      save(cfg, opt)
+      save(root + '/error.json', '')
+      // A source turned on needs its history; one turned off only leaves the deck.
+      spawn(
+        opt[action] &&
+          !fs.existsSync(
+            root + (action === 'trakt' ? '/history.json' : '/games.json')
+          )
+          ? 'refresh'
+          : 'rebuild'
+      )
+      break
     case 'every':
       opt.every = { 3: 5, 5: 8, 8: 3 }[opt.every] || 5
       spawn('rebuild')
@@ -199,7 +229,9 @@ async function main(action, arg) {
       if (opt.enabled) await mount('on')
       break
     case 'status':
-      const pair = read(root + '/pair.json', {})
+      const pair = read(root + '/pair.json', {}),
+        state = read(root + '/sources.json', {}),
+        playd = require('./playd').config()
       console.log(
         JSON.stringify({
           settings: opt,
@@ -212,6 +244,8 @@ async function main(action, arg) {
             : fs.existsSync(sc + '/token.json')
               ? 'TV scrobbler'
               : 'Not connected',
+          playd: playd ? playd.from : 'Not connected',
+          sources: state,
         })
       )
       return
