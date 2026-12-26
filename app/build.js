@@ -30,22 +30,51 @@ async function build() {
   async function asset(key, kind, size) {
     if (!/^[sm]\d+$/.test(key)) throw Error('Bad media id')
     size = size || (kind === 'poster' ? 'thumb' : 'medium')
-    const file =
-      cache + '/' + key + '-' + kind + (size === 'full' ? '-full' : '') + '.webp'
+    return fetch(
+      'https://media.trakt.tv/' +
+        (key[0] === 's' ? 'shows' : 'movies') +
+        '/' +
+        key.slice(1) +
+        '/' +
+        size +
+        '/' +
+        kind +
+        '.webp',
+      cache +
+        '/' +
+        key +
+        '-' +
+        kind +
+        (size === 'full' ? '-full' : '') +
+        '.webp'
+    )
+  }
+  // Episode stills come from Trakt as scheme-less image URLs; only accept Trakt hosts.
+  async function still(v) {
+    const url = v.ep && v.ep.still
+    if (
+      !/^[sm]\d+$/.test(v.key) ||
+      typeof url !== 'string' ||
+      !/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.trakt\.tv\/[\w./-]+\.webp$/.test(url) ||
+      url.indexOf('..') >= 0
+    )
+      return ''
+    return fetch(
+      'https://' + url,
+      cache +
+        '/' +
+        v.key +
+        '-s' +
+        (+v.ep.s || 0) +
+        'e' +
+        (+v.ep.n || 0) +
+        '-still.webp'
+    )
+  }
+  async function fetch(url, file) {
     if (!fs.existsSync(file)) {
       try {
-        await download(
-          'https://media.trakt.tv/' +
-            (key[0] === 's' ? 'shows' : 'movies') +
-            '/' +
-            key.slice(1) +
-            '/' +
-            size +
-            '/' +
-            kind +
-            '.webp',
-          file + '.part'
-        )
+        await download(url, file + '.part')
         const fd = fs.openSync(file + '.part', 'r'),
           buf = Buffer.alloc(12)
         fs.readSync(fd, buf, 0, 12, 0)
@@ -67,7 +96,8 @@ async function build() {
     const items = []
     for (const v of card.items) {
       if (card.type === 'single') {
-        const bg = await asset(v.key, 'fanart')
+        // A card about a specific episode shows that episode, not the whole series.
+        const bg = (await still(v)) || (await asset(v.key, 'fanart'))
         if (bg)
           items.push({ bg, logo: await asset(v.key, 'logo'), title: v.title })
       } else {

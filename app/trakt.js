@@ -124,7 +124,7 @@ async function sync() {
   }
   const movies = await all('/sync/history/movies')
   const shows = await all('/sync/watched/shows?extended=full')
-  const recent = await all('/sync/history/episodes', () => true)
+  const recent = await all('/sync/history/episodes?extended=images', () => true)
   const ratings = (await all('/sync/ratings/movies')).concat(
     await all('/sync/ratings/shows')
   )
@@ -173,6 +173,7 @@ async function sync() {
         s: r.episode.season,
         n: r.episode.number,
         title: r.episode.title,
+        still: ((r.episode.images || {}).screenshot || [])[0] || '',
       }
       v.dates = [r.watched_at]
     }
